@@ -4,6 +4,7 @@ PositionChecks.Run();
 PlaybackStateChecks.Run();
 FormattingChecks.Run();
 SettingsChecks.Run();
+TopBarLayoutChecks.Run();
 
 foreach (var failure in Check.Failures)
 {

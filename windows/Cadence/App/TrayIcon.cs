@@ -22,6 +22,7 @@ public sealed class TrayIcon : IDisposable
     private readonly Forms.ToolStripMenuItem playPauseItem;
     private readonly Forms.ToolStripMenuItem nextItem;
     private readonly Forms.ToolStripMenuItem previousItem;
+    private readonly Forms.ToolStripMenuItem playerBarItem;
     private readonly Forms.ToolStripMenuItem launchAtLoginItem;
     private readonly Forms.ToolStripMenuItem allowStartupItem;
 
@@ -34,6 +35,7 @@ public sealed class TrayIcon : IDisposable
         playPauseItem = new Forms.ToolStripMenuItem("Play", null, (_, _) => actions.PlayPause());
         nextItem = new Forms.ToolStripMenuItem("Next", null, (_, _) => actions.Next());
         previousItem = new Forms.ToolStripMenuItem("Previous", null, (_, _) => actions.Previous());
+        playerBarItem = new Forms.ToolStripMenuItem("Show player bar", null, (_, _) => settings.PlayerBarEnabled = !settings.PlayerBarEnabled);
         launchAtLoginItem = new Forms.ToolStripMenuItem("Launch at login", null, (_, _) => settings.LaunchAtLogin = !settings.LaunchAtLogin);
         allowStartupItem = new Forms.ToolStripMenuItem("Allow in Startup apps…", null, (_, _) => SystemSettings.OpenStartupApps());
 
@@ -51,6 +53,8 @@ public sealed class TrayIcon : IDisposable
             playPauseItem,
             nextItem,
             previousItem,
+            new Forms.ToolStripSeparator(),
+            playerBarItem,
             new Forms.ToolStripSeparator(),
             launchAtLoginItem,
             allowStartupItem,
@@ -90,6 +94,7 @@ public sealed class TrayIcon : IDisposable
         nextItem.Enabled = store.Controls.CanNext;
         previousItem.Enabled = store.Controls.CanPrevious;
 
+        playerBarItem.Checked = settings.PlayerBarEnabled;
         settings.RefreshLaunchAtLogin();
         launchAtLoginItem.Checked = settings.LaunchAtLogin;
         allowStartupItem.Visible = settings.LaunchAtLoginBlocked;

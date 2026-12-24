@@ -12,6 +12,9 @@ public partial class App : Application
     private AppSettings? settings;
     private NowPlayingStore? store;
     private MediaSessionService? media;
+    private FullScreenAppWatcher? fullScreenApps;
+    private SessionState? session;
+    private TopBarWindow? topBar;
     private TrayIcon? tray;
     private DiagnosticsWindow? diagnostics;
 
@@ -46,6 +49,9 @@ public partial class App : Application
             Previous: () => _ = spotify.PreviousAsync(),
             ShowDetails: ShowDiagnostics,
             Quit: Shutdown));
+        fullScreenApps = new FullScreenAppWatcher();
+        session = new SessionState();
+        topBar = new TopBarWindow(store, settings, media, fullScreenApps, session, openArt: null);
         _ = media.StartAsync();
     }
 
@@ -63,6 +69,9 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         tray?.Dispose();
+        topBar?.Close();
+        fullScreenApps?.Dispose();
+        session?.Dispose();
         media?.Dispose();
         settings?.SaveNow();
         if (singleInstance is not null)

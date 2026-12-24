@@ -16,6 +16,7 @@
     <Compile Include="..\Cadence\NowPlaying\Track.cs" Link="Linked\Track.cs" />
     <Compile Include="..\Cadence\NowPlaying\PositionTracker.cs" Link="Linked\PositionTracker.cs" />
     <Compile Include="..\Cadence\Shared\Formatting.cs" Link="Linked\Formatting.cs" />
+    <Compile Include="..\Cadence\TopBar\TopBarLayout.cs" Link="Linked\TopBarLayout.cs" />
   </ItemGroup>
 
 </Project>

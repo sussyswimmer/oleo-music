@@ -66,10 +66,8 @@ public sealed class MediaSessionService : IDisposable
     {
         var target = TimeSpan.FromTicks(Interlocked.Read(ref timelineStartTicks)) + TimeSpan.FromSeconds(Math.Max(0, seconds));
         var accepted = await SendAsync("seek", s => s.TryChangePlaybackPositionAsync(target.Ticks)).ConfigureAwait(false);
-        if (accepted)
-        {
-            ScheduleRefresh();
-        }
+        // Either way, read the real position back: it replaces the bar's optimistic one.
+        ScheduleRefresh();
         return accepted;
     }
 
