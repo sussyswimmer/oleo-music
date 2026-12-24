@@ -37,7 +37,15 @@ final class LockScreenController: NSObject {
     private let spotify: SpotifyService
     private let log = LockScreenLog.shared
     private let presentation = LockScreenPresentation()
-    private lazy var bridge = SkyLightBridge.load()
+    /// Loaded once: the symbols don't change while Cadence runs.
+    private static let bridge = SkyLightBridge.load()
+
+    /// False if this macOS lacks the SkyLight calls the lock screen player needs,
+    /// say after an update. The menu and Settings then show the feature as unavailable.
+    static var isSupported: Bool {
+        if case .success = bridge { return true }
+        return false
+    }
 
     private var isLocked = false
     private var displayAwake = true
@@ -115,7 +123,17 @@ final class LockScreenController: NSObject {
             MainActor.assumeIsolated { self?.appActivated(name: name, isRegularApp: isRegularApp) }
         })
 
+        // A display plugged in or removed, or the lid closed, while the card is up.
+        workspaceObservers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.screensChanged() }
+        })
+
         observeNowPlaying()
+        if case .failure(let error) = Self.bridge {
+            log.write("lock screen player unavailable: \(error)")
+        }
         log.write("started; lock screen player \(settings.lockScreenEnabled ? "on" : "off"), level \(settings.lockScreenSpaceLevel), \(settings.lockScreenInteractive ? "interactive" : "display-only")")
     }
 
@@ -158,6 +176,12 @@ final class LockScreenController: NSObject {
         guard isLocked else { return }
         log.write("display \(awake ? "woke" : "slept")")
         // The card is rebuilt on wake: windows over the lock screen can vanish across sleep.
+        updateCard()
+    }
+
+    private func screensChanged() {
+        guard window != nil else { return }
+        hideCard(reason: "displays changed")
         updateCard()
     }
 
@@ -214,7 +238,7 @@ final class LockScreenController: NSObject {
 
     private func showCard() {
         let bridge: SkyLightBridge
-        switch self.bridge {
+        switch Self.bridge {
         case .success(let loaded):
             bridge = loaded
         case .failure(let error):
@@ -262,7 +286,7 @@ final class LockScreenController: NSObject {
         hostingView = nil
         presentation.isFullScreen = false
         var destroyed = false
-        if let space, case .success(let bridge) = bridge {
+        if let space, case .success(let bridge) = Self.bridge {
             bridge.hideSpace(space)
             destroyed = bridge.destroySpace(space)
         }
