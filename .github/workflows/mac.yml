@@ -1,0 +1,73 @@
+# Builds the Mac app on a real Mac with Xcode 26, runs the unit tests, and attaches a
+# ready-to-run Cadence.app (Actions tab → the run → Artifacts → Cadence-macOS).
+name: Mac build
+
+on:
+  push:
+    paths:
+      - "Cadence/**"
+      - "CadenceTests/**"
+      - "Cadence.xcodeproj/**"
+      - "scripts/ci_annotate.sh"
+      - ".github/workflows/mac.yml"
+  pull_request:
+    paths:
+      - "Cadence/**"
+      - "CadenceTests/**"
+      - "Cadence.xcodeproj/**"
+      - "scripts/ci_annotate.sh"
+      - ".github/workflows/mac.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # macOS 26: the app's minimum, so the test host can launch.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode 26
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+          xcodebuild -version
+          sw_vers
+
+      # Signed to run locally (ad hoc), as on your own Mac: no Apple account involved.
+      - name: Build Cadence.app
+        id: build
+        run: |
+          set -o pipefail
+          xcodebuild -scheme Cadence -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath build build 2>&1 | tee build.log
+
+      - name: Report build problems
+        if: always()
+        run: scripts/ci_annotate.sh build.log
+
+      - name: Run unit tests
+        id: test
+        if: steps.build.outcome == 'success'
+        run: |
+          set -o pipefail
+          xcodebuild test -scheme Cadence -destination 'platform=macOS' \
+            -derivedDataPath build/test 2>&1 | tee test.log
+
+      - name: Report test problems
+        if: always()
+        run: scripts/ci_annotate.sh test.log
+
+      # Zipped with ditto so the app's symlinks, permissions and signature survive.
+      - name: Package Cadence.app
+        if: steps.build.outcome == 'success'
+        run: ditto -c -k --sequesterRsrc --keepParent build/Build/Products/Release/Cadence.app Cadence-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outcome == 'success'
+        with:
+          name: Cadence-macOS
+          path: Cadence-macOS.zip
+          if-no-files-found: error
