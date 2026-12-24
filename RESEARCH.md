@@ -152,7 +152,7 @@ Pending results.
 
 ## Brief 07 research: synced lyrics
 
-**Status:** research phase only, done 24 Dec 2026, ahead of v1 being stable. No app code yet. The hit rate below is from a **stand-in** list of 20 songs, not yours; rerun it on your list (below) before deciding. Everything here comes from `scripts/lyrics_research.py`, which prints counts and timings only, never lyric text.
+**Status:** research phase done, 24 Dec 2026, ahead of v1 being stable. No app code yet. The hit rate is measured on your own Liked Songs (below), plus a stand-in list of well-known songs. Everything here comes from `scripts/lyrics_research.py`, which prints counts and timings only, never lyric text. Song titles from your library are left out of this file on purpose.
 
 ### LRCLIB today (verified against its docs and server code)
 - **Endpoints:**
@@ -173,13 +173,28 @@ Pending results.
   - Lyrics are community-contributed, and their copyright stays with the rights holders. Some word timings were imported from other services; one sampled record names NetEase as its source.
   - Personal use with a local cache and no redistribution fits; don't commit or publish lyric text.
 
-### Coverage (stand-in sample)
+### Coverage: your Liked Songs
+Your 40 most recently liked songs, looked up the way the app would: Spotify's own title, artist, album and duration first, then a search for a version within ±2 s if that record has no word sync.
+
+| Sample | Any lyrics | Line-synced | Word-synced |
+|---|---|---|---|
+| 20 most recently liked (the brief's 20) | 20 of 20 | **20 of 20** | **14 of 20** |
+| Next 20 | 20 of 20 | 20 of 20 | 16 of 20 |
+| All 40 | 40 of 40 | 40 of 40 (100%) | 30 of 40 (75%) |
+
+- **Spotify's metadata is enough to find the song.** The exact lookup with Spotify's unedited title (including "feat." and "Remastered" tags) matched all 40 on the first request, compilation albums included.
+- **The fallback search earns its place, just.** It ran for the 11 songs whose exact record had no word sync and found one extra word-synced version and one extra line-synced one.
+- **Cost:** 1.27 requests per new song on average (1 for 29 songs, 2 for 11). Cached songs cost none.
+- **Search results can lack a duration.** Skip those: without one there's no telling it's the same recording.
+- The 10 songs without word sync are spread across rap, rock and acoustic songs; there's no single gap to work around.
+
+### Coverage: stand-in sample
 20 varied songs spanning the 60s to 2024; pop, rock, hip-hop, indie and electronic; English, Spanish, French, Korean and Japanese:
 
 - **Found:** 20 of 20.
 - **Line-synced:** 20 of 20.
 - **Word-synced:** 16 of 20. Missing: Queen – Bohemian Rhapsody, Fleetwood Mac – Dreams, Daft Punk – Get Lucky, Stromae – Alors on danse.
-- **Caveat:** these are well-known songs. Deeper cuts will do worse, which is why your own list matters.
+- These are well-known songs, but your library, which includes lesser-known tracks, scored the same for line sync and a little lower for word sync.
 
 ### Is LRCLIB's word timing usable?
 46 word-synced records from the sample, 15,796 words:
@@ -201,30 +216,28 @@ Word start times rebuilt from line times, scored against LRCLIB's real word timi
 | By syllables | true line end (best case) | 219 ms (24%) | 102 ms (49%) | 300 ms (20%) |
 
 1. **Interpolating from LRC isn't good enough for word-by-word fill.** LRC doesn't say when a line ends, and the gap to the next line includes pauses. Slow songs end up seconds off, and even the best case leaves most words over 100 ms out.
-2. **Real word timings from LRCLIB's Lyricsfile.** Free, accurate (it passes the checks above), and available for 16 of 20 stand-in songs.
-3. **Line-level highlighting with a soft sweep.** It works wherever there are synced lyrics (20 of 20), and doesn't pretend to word accuracy.
+2. **Real word timings from LRCLIB's Lyricsfile.** Free, accurate (it passes the checks above), and available for 30 of your 40 songs (14 of the brief's 20) and 16 of 20 stand-in songs.
+3. **Line-level highlighting with a soft sweep.** It works wherever there are synced lyrics (all 40 of your songs), and doesn't pretend to word accuracy.
 
 ### Recommendation
-**GO, provisionally:**
+**GO:**
 - Real word-by-word highlighting where LRCLIB has word sync.
 - Otherwise line-level highlighting with a soft sweep across the active line, paced by its characters, ending a little before the next line or after a cap.
 - Plain lyrics as static text when there's no sync.
 - No interpolated word timing.
 
-Confirm with your own 20 songs before approving the build.
+Every one of your songs gets synced lyrics, three in four get word-by-word highlighting, and the rest get the line sweep. The build still waits on your approval, and the brief puts it after v1 is stable.
 
 How the build would work, for approval:
 - **Fetching:**
-  - `GET /api/get` with Spotify's title, artist, album and duration.
-  - If that record lacks word sync, `GET /api/v2/search` for a version within ±2 s that has it, then `GET /api/get/{id}`.
-  - At most 3 requests per new song, sent with a proper `User-Agent` and honoring `Retry-After`.
+  - `GET /api/get` with Spotify's title, artist, album and duration, unedited.
+  - If that record lacks word sync, `GET /api/v2/search` for a version within ±2 s that has it (ignoring results with no duration), then `GET /api/get/{id}`.
+  - At most 3 requests per new song, about 1.3 on average, sent with a proper `User-Agent` and honoring `Retry-After`.
 - **Caching:** on disk by Spotify track ID, including misses, which are retried after a week since LRCLIB fills gaps over time. No network for cached songs.
 - **Parsing:** LRC, plus the Lyricsfile parser ported from the script to Swift, falling back to the LRC if parsing fails.
 - **Display:** an offset setting (±) per song, and a lyrics view in the expanded notch player and on the lock screen card, as the brief describes.
 
-### To finish the research
-Put your 20 songs in a text file, one `Artist - Title` per line (optionally ` - 213` for the length in seconds), and run:
-
-```sh
-python3 scripts/lyrics_research.py coverage my-songs.txt
-```
+### Rerunning the coverage check
+Put songs in a text file and run `python3 scripts/lyrics_research.py coverage my-songs.txt`. Each line is either:
+- `Artist - Title`, optionally ` - 213` for the length in seconds, which uses search only; or
+- Artist, title, album and length in seconds separated by tabs, as Spotify reports them, which runs the app's exact lookups.

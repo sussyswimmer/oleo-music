@@ -4,7 +4,8 @@
     python3 scripts/lyrics_research.py coverage songs.txt
         songs.txt has one "Artist - Title" per line, optionally " - 213" for the
         duration in seconds. Reports which songs have line-synced and word-synced
-        lyrics on LRCLIB.
+        lyrics on LRCLIB. Lines of tab-separated Artist, Title, Album and seconds
+        (as Spotify reports them) get the exact lookups the app would make.
 
     python3 scripts/lyrics_research.py interpolation ID [ID ...]
         For LRCLIB records with real word timings, estimates word times from line
@@ -191,11 +192,52 @@ def normalize(text):
     return re.sub(r"[^\w]+", " ", text).strip()
 
 
+def clean_title(title):
+    """Spotify's title without featured-artist and remaster tags, which LRCLIB often omits."""
+    title = re.sub(r"\s*[(\[](feat\.?|ft\.?|with) [^)\]]*[)\]]", "", title, flags=re.I)
+    title = re.sub(r"\s*[(\[](\d{4}\s+)?remaster(ed)?[^)\]]*[)\]]", "", title, flags=re.I)
+    title = re.sub(r"\s*[-–]\s*(\d{4}\s+)?remaster(ed)?.*$", "", title, flags=re.I)
+    return title.strip()
+
+
+def lookup(artist, title, album, duration):
+    """The lookups the app would make: an exact match on title, artist, album and
+    duration (Spotify's title, then the cleaned one), then a search for a version
+    within ±2 s, for word sync or if the exact match failed. At most 3 requests.
+    Returns (has any lyrics, has line sync, has word sync)."""
+    record = None
+    for name in dict.fromkeys([title, clean_title(title)]):
+        record = request("/api/get", track_name=name, artist_name=artist, album_name=album, duration=round(duration))
+        if record:
+            break
+    if record and record.get("hasWordSync"):
+        return True, True, True
+    candidates = [
+        c for c in request("/api/v2/search", track_name=clean_title(title), artist_name=artist) or []
+        # Some results have no duration; without one there's no telling it's the same recording.
+        if c.get("duration") is not None and abs(c["duration"] - duration) <= 2
+        and normalize(c["trackName"]) == normalize(clean_title(title))
+    ]
+    found = bool(record and (record.get("plainLyrics") or record.get("instrumental"))) or any(
+        c["hasPlainLyrics"] or c["hasSyncedLyrics"] or c["instrumental"] for c in candidates)
+    line = bool(record and record.get("syncedLyrics")) or any(c["hasSyncedLyrics"] for c in candidates)
+    return found, line, any(c["hasWordSync"] for c in candidates)
+
+
 def coverage(path):
-    songs = [line.strip() for line in open(path, encoding="utf-8") if line.strip() and not line.startswith("#")]
+    songs = [line.rstrip("\n") for line in open(path, encoding="utf-8") if line.strip() and not line.startswith("#")]
     totals = {"found": 0, "synced": 0, "word": 0}
     print(f"{'#':>2}  {'found':5}  {'line':4}  {'word':4}  song")
     for number, song in enumerate(songs, 1):
+        if "\t" in song:
+            artist, title, album, seconds = [field.strip() for field in song.split("\t")[:4]]
+            found, synced, word = lookup(artist, title, album, float(seconds))
+            totals["found"] += found
+            totals["synced"] += synced
+            totals["word"] += word
+            mark = lambda flag: "yes" if flag else "-"
+            print(f"{number:>2}  {mark(found):5}  {mark(synced):4}  {mark(word):4}  {artist} - {title}")
+            continue
         parts = [part.strip() for part in song.split(" - ")]
         artist, title = parts[0], parts[1]
         duration = float(parts[2]) if len(parts) > 2 else None
@@ -204,7 +246,7 @@ def coverage(path):
             r for r in results
             if normalize(r["trackName"]) == normalize(title)
             and normalize(artist).split()[0] in normalize(r["artistName"])
-            and (duration is None or abs(r["duration"] - duration) <= 2)
+            and (duration is None or (r.get("duration") is not None and abs(r["duration"] - duration) <= 2))
         ]
         found = bool(matches)
         synced = any(r["hasSyncedLyrics"] for r in matches)
