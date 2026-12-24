@@ -19,7 +19,7 @@ public static class ArtworkDecoder
             image.Freeze();
             return image;
         }
-        catch (Exception exception) when (exception is NotSupportedException or FileFormatException or ArgumentException or IOException or InvalidOperationException)
+        catch (Exception exception) when (exception is NotSupportedException or FileFormatException or ArgumentException or IOException or InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
             Log.Warn($"Couldn't decode the album art: {exception.Message}");
             return null;

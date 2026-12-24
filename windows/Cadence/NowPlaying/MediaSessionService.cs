@@ -22,6 +22,8 @@ namespace Cadence;
 public sealed class MediaSessionService : IDisposable
 {
     private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(100);
+    // Reads happen one at a time, so one that never finishes would freeze everything after it.
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(2);
 
     private readonly NowPlayingStore store;
     private readonly Dispatcher dispatcher;
@@ -39,6 +41,7 @@ public sealed class MediaSessionService : IDisposable
     private string? artworkHash;
     private string artworkDescription = "none";
     private string lastLogged = "";
+    private bool followedOnce;
 
     private CancellationTokenSource? pendingRefresh;
     private long sequence;
@@ -64,11 +67,29 @@ public sealed class MediaSessionService : IDisposable
     /// <summary>Seeks to <paramref name="seconds"/> from the start of the track.</summary>
     public async Task<bool> SeekAsync(double seconds)
     {
+        await WithGateAsync(() => tracker.NoteSeek(lastTrack?.Key, seconds, DateTimeOffset.Now)).ConfigureAwait(false);
         var target = TimeSpan.FromTicks(Interlocked.Read(ref timelineStartTicks)) + TimeSpan.FromSeconds(Math.Max(0, seconds));
         var accepted = await SendAsync("seek", s => s.TryChangePlaybackPositionAsync(target.Ticks)).ConfigureAwait(false);
+        if (!accepted)
+        {
+            await WithGateAsync(tracker.CancelSeek).ConfigureAwait(false);
+        }
         // Either way, read the real position back: it replaces the bar's optimistic one.
         ScheduleRefresh();
         return accepted;
+    }
+
+    private async Task WithGateAsync(Action action)
+    {
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     public void Dispose()
@@ -147,10 +168,12 @@ public sealed class MediaSessionService : IDisposable
                 .Where(IsSpotify)
                 .OrderByDescending(s => s.GetPlaybackInfo()?.PlaybackStatus == Status.Playing)
                 .FirstOrDefault();
-            if (ReferenceEquals(spotify, session))
+            // The first time through always reads, so the store gets a reading even with Spotify closed.
+            if (ReferenceEquals(spotify, session) && followedOnce)
             {
                 return;
             }
+            followedOnce = true;
             Detach(session);
             Volatile.Write(ref session, spotify);
             Attach(spotify);
@@ -261,6 +284,7 @@ public sealed class MediaSessionService : IDisposable
         {
             // Usually Spotify quitting mid-read; the session list update that follows sorts it out.
             Log.Warn($"Couldn't read Spotify's state: {exception.Message}");
+            propertiesDirty = true;
         }
         finally
         {
@@ -290,7 +314,7 @@ public sealed class MediaSessionService : IDisposable
         var propertiesChanged = propertiesDirty;
         propertiesDirty = false;
 
-        var properties = await current.TryGetMediaPropertiesAsync();
+        var properties = await current.TryGetMediaPropertiesAsync().AsTask().WaitAsync(ReadTimeout).ConfigureAwait(false);
         var info = current.GetPlaybackInfo();
         var timeline = current.GetTimelineProperties();
 
@@ -368,10 +392,11 @@ public sealed class MediaSessionService : IDisposable
         }
         try
         {
-            using IRandomAccessStream stream = await reference.OpenReadAsync();
+            using IRandomAccessStream stream = await reference.OpenReadAsync().AsTask().WaitAsync(ReadTimeout).ConfigureAwait(false);
             using var input = WindowsRuntimeStreamExtensions.AsStreamForRead(stream);
             using var memory = new MemoryStream();
-            await input.CopyToAsync(memory).ConfigureAwait(false);
+            using var timeout = new CancellationTokenSource(ReadTimeout);
+            await input.CopyToAsync(memory, timeout.Token).ConfigureAwait(false);
             return memory.Length > 0 ? memory.ToArray() : null;
         }
         catch (Exception exception)

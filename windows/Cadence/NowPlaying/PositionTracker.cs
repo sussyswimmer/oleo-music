@@ -28,6 +28,8 @@ public readonly record struct PositionAnchor(double Seconds, DateTimeOffset At)
 /// the position held still until the resume.</item>
 /// <item>The track changed, but the last reading predates the change: it belongs to the old
 /// track, so the new one starts from 0 at the change.</item>
+/// <item>A seek was just sent, but the reading predates it: for a moment the seek target wins,
+/// so the progress bar doesn't jump back while the player catches up.</item>
 /// </list>
 /// </summary>
 public sealed class PositionTracker
@@ -36,6 +38,17 @@ public sealed class PositionTracker
     private string? lastTrackKey;
     private DateTimeOffset? resumedAt;
     private DateTimeOffset? trackChangedAt;
+    private (string TrackKey, double Seconds, DateTimeOffset At)? seek;
+
+    /// <summary>How long a seek target outranks readings taken before it.</summary>
+    public static readonly TimeSpan SeekGrace = TimeSpan.FromSeconds(2);
+
+    /// <summary>A seek to <paramref name="seconds"/> was sent at <paramref name="at"/>.</summary>
+    public void NoteSeek(string? trackKey, double seconds, DateTimeOffset at) =>
+        seek = trackKey is null || !double.IsFinite(seconds) ? null : (trackKey, Math.Max(0, seconds), at);
+
+    /// <summary>The player refused the seek.</summary>
+    public void CancelSeek() => seek = null;
 
     public PositionAnchor Update(
         PlaybackState state, string? trackKey, double reportedSeconds, DateTimeOffset reportedAt, DateTimeOffset now)
@@ -79,6 +92,15 @@ public sealed class PositionTracker
         {
             at = resumed;
         }
+        if (seek is { } pending)
+        {
+            if (trackKey == pending.TrackKey && at < pending.At && now - pending.At < SeekGrace)
+            {
+                return new PositionAnchor(pending.Seconds, pending.At);
+            }
+            // A fresh reading, another track, or the player never caught up: back to readings.
+            seek = null;
+        }
         return new PositionAnchor(seconds, at);
     }
 
@@ -88,5 +110,6 @@ public sealed class PositionTracker
         lastTrackKey = null;
         resumedAt = null;
         trackChangedAt = null;
+        seek = null;
     }
 }

@@ -22,7 +22,7 @@ public static class ArtworkPalette
             }
             return PaletteExtractor.Palette(pixels);
         }
-        catch (Exception exception) when (exception is NotSupportedException or ArgumentException or InvalidOperationException or IOException)
+        catch (Exception exception) when (exception is NotSupportedException or ArgumentException or InvalidOperationException or IOException or System.Runtime.InteropServices.COMException)
         {
             Log.Warn($"Couldn't read colours from the album art: {exception.Message}");
             return PaletteExtractor.Fallback;

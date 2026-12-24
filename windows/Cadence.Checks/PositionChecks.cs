@@ -10,6 +10,49 @@ public static class PositionChecks
         Readings();
         Resume();
         TrackChange();
+        Seek();
+    }
+
+    private static void Seek()
+    {
+        var seekAt = T0.AddSeconds(30);
+        PositionTracker Seeked()
+        {
+            var tracker = new PositionTracker();
+            tracker.Update(PlaybackState.Playing, "a", 20, T0.AddSeconds(10), T0.AddSeconds(29));
+            tracker.NoteSeek("a", 120, seekAt);
+            return tracker;
+        }
+
+        var anchor = Seeked().Update(PlaybackState.Playing, "a", 20, T0.AddSeconds(10), seekAt.AddSeconds(0.1));
+        Check.That(anchor == new PositionAnchor(120, seekAt), "a reading from before the seek doesn't drag the bar back");
+
+        anchor = Seeked().Update(PlaybackState.Playing, "a", 121, seekAt.AddSeconds(0.5), seekAt.AddSeconds(0.6));
+        Check.That(anchor == new PositionAnchor(121, seekAt.AddSeconds(0.5)), "a reading from after the seek is used as is");
+
+        var tracker = Seeked();
+        tracker.Update(PlaybackState.Playing, "a", 121, seekAt.AddSeconds(0.5), seekAt.AddSeconds(0.6));
+        anchor = tracker.Update(PlaybackState.Playing, "a", 20, T0.AddSeconds(10), seekAt.AddSeconds(0.7));
+        Check.That(anchor.Seconds == 20, "once a fresh reading arrived, the seek is forgotten");
+
+        anchor = Seeked().Update(PlaybackState.Playing, "a", 20, T0.AddSeconds(10), seekAt + PositionTracker.SeekGrace + TimeSpan.FromSeconds(0.1));
+        Check.That(anchor.Seconds == 20, "a seek the player never confirms expires");
+
+        anchor = Seeked().Update(PlaybackState.Playing, "b", 0, seekAt.AddSeconds(0.2), seekAt.AddSeconds(0.3));
+        Check.That(anchor.Seconds == 0, "a seek doesn't carry over to the next track");
+
+        tracker = Seeked();
+        tracker.CancelSeek();
+        anchor = tracker.Update(PlaybackState.Playing, "a", 20, T0.AddSeconds(10), seekAt.AddSeconds(0.1));
+        Check.That(anchor.Seconds == 20, "a refused seek is dropped");
+
+        anchor = Seeked().Update(PlaybackState.Paused, "a", 20, T0.AddSeconds(10), seekAt.AddSeconds(0.1));
+        Check.That(anchor.PositionAt(seekAt.AddSeconds(1), PlaybackState.Paused, 300) == 120, "seeking while paused holds at the target");
+
+        tracker = new PositionTracker();
+        tracker.NoteSeek(null, 50, seekAt);
+        anchor = tracker.Update(PlaybackState.Playing, "a", 20, T0.AddSeconds(10), seekAt.AddSeconds(0.1));
+        Check.That(anchor.Seconds == 20, "a seek with no track is ignored");
     }
 
     private static void Extrapolation()
