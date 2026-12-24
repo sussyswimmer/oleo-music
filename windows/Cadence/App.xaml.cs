@@ -10,7 +10,10 @@ public partial class App : Application
 {
     private Mutex? singleInstance;
     private AppSettings? settings;
+    private NowPlayingStore? store;
+    private MediaSessionService? media;
     private TrayIcon? tray;
+    private DiagnosticsWindow? diagnostics;
 
     public static string Version { get; } =
         typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
@@ -34,12 +37,33 @@ public partial class App : Application
 
         settings = AppSettings.Load();
         LaunchAtLogin.RefreshPath();
-        tray = new TrayIcon(settings, quit: Shutdown);
+        store = new NowPlayingStore();
+        media = new MediaSessionService(store, Dispatcher);
+        var spotify = media;
+        tray = new TrayIcon(settings, store, new TrayActions(
+            PlayPause: () => _ = spotify.PlayPauseAsync(),
+            Next: () => _ = spotify.NextAsync(),
+            Previous: () => _ = spotify.PreviousAsync(),
+            ShowDetails: ShowDiagnostics,
+            Quit: Shutdown));
+        _ = media.StartAsync();
+    }
+
+    private void ShowDiagnostics()
+    {
+        if (diagnostics is null)
+        {
+            diagnostics = new DiagnosticsWindow(store!);
+            diagnostics.Closed += (_, _) => diagnostics = null;
+            diagnostics.Show();
+        }
+        diagnostics.Activate();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         tray?.Dispose();
+        media?.Dispose();
         settings?.SaveNow();
         if (singleInstance is not null)
         {
