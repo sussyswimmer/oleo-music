@@ -13,7 +13,6 @@ import os
 /// full canvas and is offset inside the window, so resizing never moves it.
 @MainActor
 final class NotchPanelController {
-    static let openDelay = Duration.milliseconds(120)
     static let closeDelay = Duration.milliseconds(250)
     static let expandAnimation = Animation.spring(response: 0.38, dampingFraction: 0.82)
 
@@ -71,7 +70,7 @@ final class NotchPanelController {
         container.onHoverChange = { [weak self] inside in
             self?.hoverChanged(inside)
         }
-        let hostingView = FirstMouseHostingView(rootView: NotchView(store: store, spotify: spotify, state: state))
+        let hostingView = FirstMouseHostingView(rootView: NotchView(store: store, spotify: spotify, state: state, settings: settings))
         // The window size is managed here, not derived from the SwiftUI content.
         hostingView.sizingOptions = []
         container.addSubview(hostingView)
@@ -135,7 +134,7 @@ final class NotchPanelController {
         hoverTask?.cancel()
         hoverTask = Task {
             // Short delays so brushing past the notch doesn't flicker it open and shut.
-            try? await Task.sleep(for: inside ? Self.openDelay : Self.closeDelay)
+            try? await Task.sleep(for: inside ? .seconds(settings.notchHoverDelay) : Self.closeDelay)
             guard !Task.isCancelled else { return }
             if inside {
                 expand()

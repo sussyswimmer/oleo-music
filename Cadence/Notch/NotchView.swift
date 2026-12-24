@@ -28,6 +28,7 @@ struct NotchView: View {
     let store: NowPlayingStore
     let spotify: SpotifyService
     let state: NotchPanelState
+    let settings: AppSettings
     var layout = NotchLayout.standard
 
     var body: some View {
@@ -51,7 +52,7 @@ struct NotchView: View {
                         removal: .opacity.animation(.easeOut(duration: 0.1))
                     ))
             } else {
-                ArtworkChip(store: store)
+                ArtworkChip(store: store, dimWhenPaused: settings.dimArtworkWhenPaused)
                     .frame(width: state.chipRect.width, height: state.chipRect.height)
                     .offset(x: state.chipRect.minX, y: state.chipRect.minY)
                     .transition(.opacity)
@@ -63,12 +64,13 @@ struct NotchView: View {
     }
 }
 
-/// The small artwork beside the notch. Dims a moment after playback pauses.
+/// The small artwork beside the notch. Dims a moment after playback pauses, if that's on.
 private struct ArtworkChip: View {
     let store: NowPlayingStore
+    let dimWhenPaused: Bool
 
     var body: some View {
-        let paused = store.state == .paused
+        let paused = dimWhenPaused && store.state == .paused
         ArtworkImage(image: store.artwork, cornerRadius: 5)
             .opacity(paused ? 0.4 : 1)
             .animation(.easeInOut(duration: 0.4).delay(paused ? 2 : 0), value: paused)

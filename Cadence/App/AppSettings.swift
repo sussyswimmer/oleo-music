@@ -14,10 +14,24 @@ final class AppSettings {
         static let lockScreenSpaceLevel = "lockScreenSpaceLevel"
         static let lockScreenInteractive = "lockScreenInteractive"
         static let fullScreenArtEnabled = "fullScreenArtEnabled"
+        static let notchHoverDelay = "notchHoverDelay"
+        static let dimArtworkWhenPaused = "dimArtworkWhenPaused"
     }
+
+    static let notchHoverDelayRange: ClosedRange<Double> = 0...0.5
 
     var notchEnabled: Bool {
         didSet { defaults.set(notchEnabled, forKey: Key.notchEnabled) }
+    }
+
+    /// Seconds the pointer rests on the notch before the player opens.
+    var notchHoverDelay: Double {
+        didSet { defaults.set(notchHoverDelay, forKey: Key.notchHoverDelay) }
+    }
+
+    /// Fade the art beside the notch a moment after playback pauses.
+    var dimArtworkWhenPaused: Bool {
+        didSet { defaults.set(dimArtworkWhenPaused, forKey: Key.dimArtworkWhenPaused) }
     }
 
     /// Off by default: the lock screen player relies on private APIs.
@@ -62,6 +76,8 @@ final class AppSettings {
             Key.lockScreenSpaceLevel: 400,
             Key.lockScreenInteractive: true,
             Key.fullScreenArtEnabled: true,
+            Key.notchHoverDelay: 0.12,
+            Key.dimArtworkWhenPaused: true,
         ])
         self.defaults = defaults
         notchEnabled = defaults.bool(forKey: Key.notchEnabled)
@@ -69,6 +85,13 @@ final class AppSettings {
         lockScreenSpaceLevel = defaults.integer(forKey: Key.lockScreenSpaceLevel)
         lockScreenInteractive = defaults.bool(forKey: Key.lockScreenInteractive)
         fullScreenArtEnabled = defaults.bool(forKey: Key.fullScreenArtEnabled)
+        notchHoverDelay = defaults.double(forKey: Key.notchHoverDelay)
+        dimArtworkWhenPaused = defaults.bool(forKey: Key.dimArtworkWhenPaused)
+        launchAtLoginStatus = SMAppService.mainApp.status
+    }
+
+    /// Re-reads the login item, which can be changed in System Settings while Cadence runs.
+    func refreshLaunchAtLogin() {
         launchAtLoginStatus = SMAppService.mainApp.status
     }
 
