@@ -149,3 +149,82 @@ Pending results.
 1. Open automatically after N seconds locked while playing (for example 10 s); close on unlock or display sleep.
 2. A setting, "Always full-screen when locked", that skips the card entirely.
 3. No full-screen art in display-only mode.
+
+## Brief 07 research: synced lyrics
+
+**Status:** research phase only, done 24 Dec 2026, ahead of v1 being stable. No app code yet. The hit rate below is from a **stand-in** list of 20 songs, not yours; rerun it on your list (below) before deciding. Everything here comes from `scripts/lyrics_research.py`, which prints counts and timings only, never lyric text.
+
+### LRCLIB today (verified against its docs and server code)
+- **Endpoints:**
+  - `GET /api/get?track_name=&artist_name=&album_name=&duration=` returns the best match within ±2 s of the duration, or 404.
+  - `GET /api/get/{id}` fetches a record by ID.
+  - `GET /api/search` returns up to 20 full records.
+  - New: `GET /api/v2/search` (beta) returns up to 20 summaries without lyrics: `hasSyncedLyrics`, `hasWordSync`, `hasPlainLyrics` and so on.
+- **Record fields:** `plainLyrics`, `syncedLyrics` (LRC, one timestamp per line), `instrumental`, `hasWordSync`, and `lyricsfile` (YAML, always present). Word timings are only in the Lyricsfile (`lines[].words[].start_ms`, sometimes `end_ms`); the LRC never carries per-word tags.
+- **Rules:**
+  - No API key.
+  - Identify the client with a `User-Agent` naming the app, its version and a link or email.
+  - Roughly 90 requests a minute per IP for an identified client (45 if generic); registration is optional and raises it.
+  - Honor `Retry-After` on 429 and 503, with jitter.
+  - Send requests one at a time, 200–500 ms apart, for batches.
+  - Missing tracks may be fetched in the background and turn up later.
+- **Terms:**
+  - The server is MIT-licensed (`tranxuanthang/lrclib`). The docs set usage rules (above) but no licence for the lyrics themselves.
+  - Lyrics are community-contributed, and their copyright stays with the rights holders. Some word timings were imported from other services; one sampled record names NetEase as its source.
+  - Personal use with a local cache and no redistribution fits; don't commit or publish lyric text.
+
+### Coverage (stand-in sample)
+20 varied songs spanning the 60s to 2024; pop, rock, hip-hop, indie and electronic; English, Spanish, French, Korean and Japanese:
+
+- **Found:** 20 of 20.
+- **Line-synced:** 20 of 20.
+- **Word-synced:** 16 of 20. Missing: Queen – Bohemian Rhapsody, Fleetwood Mac – Dreams, Daft Punk – Get Lucky, Stromae – Alors on danse.
+- **Caveat:** these are well-known songs. Deeper cuts will do worse, which is why your own list matters.
+
+### Is LRCLIB's word timing usable?
+46 word-synced records from the sample, 15,796 words:
+- **Timing sanity:** every word starts inside its line's time window (±50 ms), and none are out of order.
+- **Parsing without dependencies:** the reference parser in the script reads every record's line and word timings identically to PyYAML.
+  - It handles the block-style YAML subset, both quote styles with YAML's escapes, and JSON-form Lyricsfiles.
+  - The only differences are 6 words where PyYAML's YAML 1.1 rules turn a sung `yes` or `no` into a boolean; the reference parser keeps the word.
+  - Uploaded Lyricsfiles are stored as uploaded, so the Swift port should fall back to the LRC if it meets anything else.
+
+### Word timing: the three options, measured
+Word start times rebuilt from line times, scored against LRCLIB's real word timings. The first word of each line is excluded, since it's pinned to the line start. Median error, with the share of words within 100 ms in brackets:
+
+| Method | Line end from | Blinding Lights | HUMBLE. | Holocene |
+|---|---|---|---|---|
+| Even split | next line (all LRC gives) | 622 ms (5%) | 208 ms (24%) | 3,024 ms (0%) |
+| By characters | next line | 474 ms (12%) | 177 ms (28%) | 3,044 ms (2%) |
+| By syllables | next line | 575 ms (7%) | 170 ms (28%) | 3,036 ms (2%) |
+| By characters | true line end (best case) | 204 ms (31%) | 115 ms (46%) | 329 ms (23%) |
+| By syllables | true line end (best case) | 219 ms (24%) | 102 ms (49%) | 300 ms (20%) |
+
+1. **Interpolating from LRC isn't good enough for word-by-word fill.** LRC doesn't say when a line ends, and the gap to the next line includes pauses. Slow songs end up seconds off, and even the best case leaves most words over 100 ms out.
+2. **Real word timings from LRCLIB's Lyricsfile.** Free, accurate (it passes the checks above), and available for 16 of 20 stand-in songs.
+3. **Line-level highlighting with a soft sweep.** It works wherever there are synced lyrics (20 of 20), and doesn't pretend to word accuracy.
+
+### Recommendation
+**GO, provisionally:**
+- Real word-by-word highlighting where LRCLIB has word sync.
+- Otherwise line-level highlighting with a soft sweep across the active line, paced by its characters, ending a little before the next line or after a cap.
+- Plain lyrics as static text when there's no sync.
+- No interpolated word timing.
+
+Confirm with your own 20 songs before approving the build.
+
+How the build would work, for approval:
+- **Fetching:**
+  - `GET /api/get` with Spotify's title, artist, album and duration.
+  - If that record lacks word sync, `GET /api/v2/search` for a version within ±2 s that has it, then `GET /api/get/{id}`.
+  - At most 3 requests per new song, sent with a proper `User-Agent` and honoring `Retry-After`.
+- **Caching:** on disk by Spotify track ID, including misses, which are retried after a week since LRCLIB fills gaps over time. No network for cached songs.
+- **Parsing:** LRC, plus the Lyricsfile parser ported from the script to Swift, falling back to the LRC if parsing fails.
+- **Display:** an offset setting (±) per song, and a lyrics view in the expanded notch player and on the lock screen card, as the brief describes.
+
+### To finish the research
+Put your 20 songs in a text file, one `Artist - Title` per line (optionally ` - 213` for the length in seconds), and run:
+
+```sh
+python3 scripts/lyrics_research.py coverage my-songs.txt
+```
