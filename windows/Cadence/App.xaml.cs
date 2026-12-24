@@ -105,9 +105,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        // Every window has already been closed by the time Exit runs.
         tray?.Dispose();
-        art?.Close();
-        topBar?.Close();
         fullScreenApps?.Dispose();
         session?.Dispose();
         media?.Dispose();
@@ -124,6 +123,9 @@ public partial class App : Application
     private void LogUnhandledErrors()
     {
         // A tray app that disappears is worse than one that logs and carries on.
+        // Tray menu clicks run inside Windows Forms, which reports errors separately; with no
+        // handler here it would show its own crash dialog instead.
+        System.Windows.Forms.Application.ThreadException += (_, args) => Log.Error("Unhandled error in the tray menu", args.Exception);
         DispatcherUnhandledException += (_, args) =>
         {
             Log.Error("Unhandled error", args.Exception);

@@ -50,7 +50,7 @@ Please go through these and note anything that doesn't match. Screenshots help (
 7. Hover over the pill: it opens smoothly. Move away: it closes a moment later. Clicking the closed pill opens it at once.
 8. The progress bar matches Spotify's to within a second. Drag along it to jump to another part of the song. If dragging does nothing, say so: Spotify may not allow seeking from Windows' media controls.
 9. Previous, play/pause and next work, and the play/pause icon follows the state.
-10. While the player is open, click just beside it (for example on a browser tab). The click reaches the app underneath.
+10. While the player is open, click beside it, a few pixels clear of its edge (for example on a browser tab). The click reaches the app underneath. Only its thin shadow, a few pixels wide, catches clicks.
 11. Type in another app, then click the bar's buttons. Your typing app keeps the focus.
 12. Pause: the small artwork dims after about two seconds. Play again: it brightens straight away.
 13. Watch a video full screen (YouTube in full screen, or F11 in a browser) or start a game. The bar hides, and comes back when you leave full screen.

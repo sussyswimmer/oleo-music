@@ -120,7 +120,7 @@ public partial class FullScreenArtWindow : Window
         if (track?.Key != shownTrackKey)
         {
             shownTrackKey = track?.Key;
-            TrackText.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(400))));
+            TrackTextLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(400))));
         }
         TitleText.Text = track?.Title ?? "";
         ArtistText.Text = track?.Artist ?? "";
@@ -153,12 +153,28 @@ public partial class FullScreenArtWindow : Window
     /// <summary>The new cover fades in over the old one.</summary>
     private void ShowArtwork(BitmapSource? artwork)
     {
-        CoverBack.Background = CoverFront.Background;
-        var brush = artwork is null ? null : new ImageBrush(artwork) { Stretch = Stretch.UniformToFill };
-        brush?.Freeze();
-        CoverFront.Background = brush;
-        CoverFront.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(500))));
         PlaceholderGlyph.Visibility = artwork is null ? Visibility.Visible : Visibility.Collapsed;
+        if (artwork is null)
+        {
+            // Both layers, or the previous cover would stay up over the placeholder.
+            CoverFront.BeginAnimation(OpacityProperty, null);
+            CoverBack.Background = null;
+            CoverFront.Background = null;
+            return;
+        }
+        CoverBack.Background = CoverFront.Background;
+        var brush = new ImageBrush(artwork) { Stretch = Stretch.UniformToFill };
+        brush.Freeze();
+        CoverFront.Background = brush;
+        var fadeIn = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(500)));
+        fadeIn.Completed += (_, _) =>
+        {
+            if (ReferenceEquals(CoverFront.Background, brush))
+            {
+                CoverBack.Background = null;
+            }
+        };
+        CoverFront.BeginAnimation(OpacityProperty, fadeIn);
     }
 
     /// <summary>Sizes follow the screen height, as on the Mac: the cover is half of it.</summary>
@@ -186,7 +202,7 @@ public partial class FullScreenArtWindow : Window
         Cover.Width = Cover.Height = coverSize;
         PlaceholderGlyph.FontSize = coverSize * 0.2;
 
-        TrackText.Margin = new Thickness(0, spacing, 0, 0);
+        TrackTextLayer.Margin = new Thickness(0, spacing, 0, 0);
         TitleText.FontSize = Math.Max(16, height * 0.03);
         ArtistText.FontSize = Math.Max(14, height * 0.024);
         TitleText.MaxWidth = ArtistText.MaxWidth = coverSize;

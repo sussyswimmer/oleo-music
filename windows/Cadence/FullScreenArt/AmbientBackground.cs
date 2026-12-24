@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -18,10 +17,10 @@ public enum AmbientMotion
 
 /// <summary>
 /// The full-screen background: <see cref="AmbientField"/> drawn into a tiny bitmap that the
-/// GPU stretches to fill the screen. The gradient is smooth anyway, so this looks the same as
+/// GPU stretches to fill the element (and so the screen). The gradient is smooth anyway, so this looks the same as
 /// drawing it full size, for a fraction of the cost. Cross-fades when the palette changes.
 /// </summary>
-public sealed class AmbientBackground : Image
+public sealed class AmbientBackground : FrameworkElement
 {
     private const int BitmapWidth = 96;
     private static readonly TimeSpan FlowingInterval = TimeSpan.FromMilliseconds(50);
@@ -36,9 +35,10 @@ public sealed class AmbientBackground : Image
     private AmbientMotion motion = AmbientMotion.Still;
     private bool active;
 
+    // Not an Image: an Image with no picture yet lays itself out at 0 × 0, so it would never
+    // learn its size and never make the bitmap. A plain element is sized by its container.
     public AmbientBackground()
     {
-        Stretch = Stretch.Fill;
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.Linear);
         timer.Tick += (_, _) => Draw();
         SizeChanged += (_, _) => Resize();
@@ -100,8 +100,17 @@ public sealed class AmbientBackground : Image
         }
         bitmap = new WriteableBitmap(BitmapWidth, height, 96, 96, PixelFormats.Bgr32, null);
         pixels = new uint[BitmapWidth * height];
-        Source = bitmap;
+        InvalidateVisual();
         Draw();
+    }
+
+    /// <summary>Runs on resize only; later frames just rewrite the bitmap's pixels.</summary>
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        if (bitmap is not null)
+        {
+            drawingContext.DrawImage(bitmap, new Rect(RenderSize));
+        }
     }
 
     private void Draw()

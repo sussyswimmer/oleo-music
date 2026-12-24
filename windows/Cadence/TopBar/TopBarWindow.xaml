@@ -15,11 +15,13 @@
     </Window.Resources>
 
     <Grid>
-        <!-- Shadow behind the pill, shown only while expanded. -->
+        <!-- Shadow behind the pill, shown only while expanded. Kept small: Windows sends clicks
+             on any pixel that isn't fully transparent to this window, so a wide soft shadow
+             would swallow clicks next to the pill. -->
         <Border x:Name="PillShadow" HorizontalAlignment="Center" VerticalAlignment="Top"
                 Background="{StaticResource PillBrush}" CornerRadius="0,0,14,14" IsHitTestVisible="False">
             <Border.Effect>
-                <DropShadowEffect x:Name="Shadow" Color="Black" BlurRadius="24" ShadowDepth="6" Direction="270" Opacity="0" />
+                <DropShadowEffect x:Name="Shadow" Color="Black" BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0" />
             </Border.Effect>
         </Border>
 

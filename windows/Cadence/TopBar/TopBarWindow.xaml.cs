@@ -39,6 +39,7 @@ public partial class TopBarWindow : Window
     private bool suppressed;
     private bool chipDimmed;
     private bool artPressed;
+    private bool closed;
     private double? scrubFraction;
     private string? shownTrackKey;
     private BitmapSource? shownArtwork;
@@ -94,6 +95,10 @@ public partial class TopBarWindow : Window
         DpiChanged += (_, _) => Reposition();
         Closed += (_, _) =>
         {
+            closed = true;
+            hoverTimer.Stop();
+            collapseTimer.Stop();
+            progressTimer.Stop();
             store.Changed -= OnStoreChanged;
             settings.PropertyChanged -= OnSettingChanged;
             fullScreenApps.Changed -= OnConditionsChanged;
@@ -250,6 +255,11 @@ public partial class TopBarWindow : Window
 
     private void UpdateVisibility()
     {
+        // Other windows closing during shutdown can still ask; a closed window can't be shown.
+        if (closed)
+        {
+            return;
+        }
         var show = ShouldShow;
         if (show && !IsVisible)
         {
@@ -341,7 +351,7 @@ public partial class TopBarWindow : Window
         ExpandedContent.Visibility = Visibility.Visible;
         ExpandedContent.IsHitTestVisible = true;
         Fade(ExpandedContent, 1, TimeSpan.FromMilliseconds(80));
-        Shadow.BeginAnimation(DropShadowEffect.OpacityProperty, new DoubleAnimation(0.45, ExpandDuration));
+        Shadow.BeginAnimation(DropShadowEffect.OpacityProperty, new DoubleAnimation(0.4, ExpandDuration));
         UpdateProgressTimer();
     }
 

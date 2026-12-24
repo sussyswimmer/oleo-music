@@ -11,6 +11,9 @@
         <local:AmbientBackground x:Name="Ambient" />
 
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <!-- Shadowed layers are cached as bitmaps, so the background moving behind them
+                 doesn't re-blur their shadows on every frame. -->
+            <Border HorizontalAlignment="Center" CacheMode="BitmapCache">
             <StackPanel x:Name="ClockPanel" HorizontalAlignment="Center">
                 <StackPanel.Effect>
                     <DropShadowEffect Color="Black" BlurRadius="16" ShadowDepth="0" Opacity="0.25" />
@@ -19,6 +22,7 @@
                 <TextBlock x:Name="TimeText" HorizontalAlignment="Center" FontFamily="Segoe UI" FontWeight="Light"
                            Typography.NumeralAlignment="Tabular" />
             </StackPanel>
+            </Border>
 
             <Grid x:Name="NowPlaying" HorizontalAlignment="Center">
                 <Grid.RowDefinitions>
@@ -29,11 +33,12 @@
                 </Grid.RowDefinitions>
 
                 <Grid x:Name="Cover" Grid.Row="0" HorizontalAlignment="Center">
-                    <!-- The shadow is drawn once and cached, not recomputed as the background moves. -->
-                    <Border x:Name="CoverShadow" Background="Black" CacheMode="BitmapCache">
-                        <Border.Effect>
-                            <DropShadowEffect Color="Black" BlurRadius="60" ShadowDepth="20" Direction="270" Opacity="0.45" />
-                        </Border.Effect>
+                    <Border CacheMode="BitmapCache">
+                        <Border x:Name="CoverShadow" Background="Black">
+                            <Border.Effect>
+                                <DropShadowEffect Color="Black" BlurRadius="60" ShadowDepth="20" Direction="270" Opacity="0.45" />
+                            </Border.Effect>
+                        </Border>
                     </Border>
                     <Border x:Name="CoverPlaceholder" Background="#2A2A2A">
                         <TextBlock x:Name="PlaceholderGlyph" Text="&#xE8D6;" FontFamily="{StaticResource IconFont}"
@@ -43,13 +48,15 @@
                     <Border x:Name="CoverFront" RenderOptions.BitmapScalingMode="HighQuality" />
                 </Grid>
 
-                <StackPanel x:Name="TrackText" Grid.Row="1" HorizontalAlignment="Center">
+                <Border x:Name="TrackTextLayer" Grid.Row="1" HorizontalAlignment="Center" CacheMode="BitmapCache">
+                <StackPanel x:Name="TrackText" HorizontalAlignment="Center">
                     <StackPanel.Effect>
                         <DropShadowEffect Color="Black" BlurRadius="12" ShadowDepth="0" Opacity="0.3" />
                     </StackPanel.Effect>
                     <TextBlock x:Name="TitleText" HorizontalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="ArtistText" HorizontalAlignment="Center" Opacity="0.75" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
+                </Border>
 
                 <Grid x:Name="Progress" Grid.Row="2" Height="3">
                     <Border CornerRadius="1.5" Background="#40FFFFFF" />

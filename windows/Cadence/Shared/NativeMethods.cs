@@ -10,12 +10,19 @@ namespace Cadence;
 internal static class NativeMethods
 {
     public const int GWL_EXSTYLE = -20;
+    /// <summary>Style for the hidden windows that only receive notifications.</summary>
+    public const int WS_POPUP = unchecked((int)0x80000000);
+    public const int WM_POWERBROADCAST = 0x0218;
     public const long WS_EX_TOOLWINDOW = 0x00000080;
     public const long WS_EX_NOACTIVATE = 0x08000000;
 
     public const uint ABM_NEW = 0x00000000;
     public const uint ABM_REMOVE = 0x00000001;
     public const int ABN_FULLSCREENAPP = 0x00000002;
+
+    private const int PBT_POWERSETTINGCHANGE = 0x8013;
+    private const int DEVICE_NOTIFY_WINDOW_HANDLE = 0;
+    private static Guid consoleDisplayState = new("6FE69556-704A-47A0-8F24-C28D936FDA47");
 
     private const uint MONITOR_DEFAULTTONULL = 0;
     private const uint MONITOR_DEFAULTTOPRIMARY = 1;
@@ -58,6 +65,41 @@ internal static class NativeMethods
         return window.Left <= screen.Left && window.Top <= screen.Top && window.Right >= screen.Right && window.Bottom >= screen.Bottom;
     }
 
+    /// <summary>
+    /// Asks Windows to tell <paramref name="hwnd"/> whenever the display turns off or on. Returns a
+    /// handle for <see cref="UnregisterDisplayStateNotifications"/>, or zero if it failed.
+    /// </summary>
+    public static IntPtr RegisterDisplayStateNotifications(IntPtr hwnd) =>
+        RegisterPowerSettingNotification(hwnd, ref consoleDisplayState, DEVICE_NOTIFY_WINDOW_HANDLE);
+
+    public static void UnregisterDisplayStateNotifications(IntPtr handle)
+    {
+        if (handle != IntPtr.Zero)
+        {
+            UnregisterPowerSettingNotification(handle);
+        }
+    }
+
+    /// <summary>
+    /// If a WM_POWERBROADCAST message is a display change, whether the display is now on. A
+    /// dimmed display counts as on.
+    /// </summary>
+    public static bool TryReadDisplayState(IntPtr wParam, IntPtr lParam, out bool isOn)
+    {
+        isOn = true;
+        if (wParam.ToInt64() != PBT_POWERSETTINGCHANGE || lParam == IntPtr.Zero)
+        {
+            return false;
+        }
+        var setting = Marshal.PtrToStructure<POWERBROADCAST_SETTING>(lParam);
+        if (setting.PowerSetting != consoleDisplayState || setting.DataLength < sizeof(uint))
+        {
+            return false;
+        }
+        isOn = setting.Data != 0; // 0 off, 1 on, 2 dimmed
+        return true;
+    }
+
     private static IntPtr GetWindowLong(IntPtr hwnd, int index) =>
         IntPtr.Size == 8 ? GetWindowLongPtr64(hwnd, index) : new IntPtr(GetWindowLong32(hwnd, index));
 
@@ -90,6 +132,13 @@ internal static class NativeMethods
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegisterWindowMessageW")]
     public static extern uint RegisterWindowMessage(string name);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr RegisterPowerSettingNotification(IntPtr recipient, ref Guid powerSettingGuid, int flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnregisterPowerSettingNotification(IntPtr handle);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
@@ -139,6 +188,15 @@ internal static class NativeMethods
     {
         public int X;
         public int Y;
+    }
+
+    /// <summary>For the display setting, Data is a DWORD; the C header declares it as one byte.</summary>
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct POWERBROADCAST_SETTING
+    {
+        public Guid PowerSetting;
+        public uint DataLength;
+        public uint Data;
     }
 
     [StructLayout(LayoutKind.Sequential)]
