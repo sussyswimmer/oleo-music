@@ -116,8 +116,18 @@ public sealed class TrayIcon : IDisposable
 
     private static System.Drawing.Icon LoadIcon()
     {
-        var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/Cadence.ico"));
-        using var stream = resource!.Stream;
-        return new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
+        try
+        {
+            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/Cadence.ico"));
+            using var stream = resource!.Stream;
+            return new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
+        }
+        catch (Exception exception)
+        {
+            // A missing tray icon would leave Cadence with no visible UI at all.
+            Log.Error("Couldn't load the tray icon; using the app's own", exception);
+            return (Environment.ProcessPath is { } path ? System.Drawing.Icon.ExtractAssociatedIcon(path) : null)
+                ?? System.Drawing.SystemIcons.Application;
+        }
     }
 }

@@ -5,6 +5,8 @@ plus the Windows version's .ico.
 Requires Pillow (pip install pillow). Run from anywhere:
     python3 scripts/make_icon.py
 """
+import io
+import struct
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -88,6 +90,41 @@ def draw_icon():
     return icon.resize((1024, 1024), Image.Resampling.LANCZOS)
 
 
+def write_ico(image, path, sizes):
+    """Writes an .ico the classic way: uncompressed 32-bit bitmaps for the small sizes, which
+    every part of Windows reads, and PNG only for 256 px, where Windows expects it."""
+    frames = []
+    for size in sizes:
+        frame = image.resize((size, size), Image.Resampling.LANCZOS).convert("RGBA")
+        if size >= 256:
+            png = io.BytesIO()
+            frame.save(png, format="PNG", optimize=True)
+            frames.append((size, png.getvalue()))
+            continue
+        # BITMAPINFOHEADER with the height doubled for the AND mask, then BGRA rows bottom-up.
+        header = struct.pack("<IiiHHIIiiII", 40, size, size * 2, 1, 32, 0, 0, 0, 0, 0, 0)
+        pixels = bytearray()
+        mask = bytearray()
+        mask_row_bytes = ((size + 31) // 32) * 4
+        for y in reversed(range(size)):
+            row_mask = bytearray(mask_row_bytes)
+            for x in range(size):
+                r, g, b, a = frame.getpixel((x, y))
+                pixels += bytes((b, g, r, a))
+                if a == 0:
+                    row_mask[x // 8] |= 0x80 >> (x % 8)
+            mask += row_mask
+        frames.append((size, header + bytes(pixels) + bytes(mask)))
+
+    offset = 6 + 16 * len(frames)
+    directory = struct.pack("<HHH", 0, 1, len(frames))
+    for size, data in frames:
+        dimension = 0 if size >= 256 else size
+        directory += struct.pack("<BBBBHHII", dimension, dimension, 0, 0, 1, 32, len(data), offset)
+        offset += len(data)
+    path.write_bytes(directory + b"".join(data for _, data in frames))
+
+
 def main():
     master = draw_icon()
     for points in (16, 32, 128, 256, 512):
@@ -101,7 +138,7 @@ def main():
     margin = (1024 - 824) // 2 - 8
     windows = master.crop((margin, margin, 1024 - margin, 1024 - margin)).resize((256, 256), Image.Resampling.LANCZOS)
     WINDOWS_ICON.parent.mkdir(parents=True, exist_ok=True)
-    windows.save(WINDOWS_ICON, format="ICO", sizes=[(size, size) for size in WINDOWS_SIZES])
+    write_ico(windows, WINDOWS_ICON, WINDOWS_SIZES)
     print("wrote", WINDOWS_ICON.relative_to(ROOT))
 
 
