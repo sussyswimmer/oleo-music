@@ -6,7 +6,11 @@ struct CadenceApp: App {
 
     var body: some Scene {
         MenuBarExtra("Cadence", systemImage: "music.note") {
-            MenuBarContent(settings: appDelegate.settings)
+            MenuBarContent(settings: appDelegate.settings, store: appDelegate.nowPlaying)
+        }
+
+        Settings {
+            SettingsView(settings: appDelegate.settings, store: appDelegate.nowPlaying)
         }
 
         #if DEBUG

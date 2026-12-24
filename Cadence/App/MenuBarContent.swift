@@ -1,26 +1,47 @@
 import SwiftUI
-import ServiceManagement
 
 struct MenuBarContent: View {
     @Bindable var settings: AppSettings
+    let store: NowPlayingStore
+    @Environment(\.openSettings) private var openSettings
     #if DEBUG
     @Environment(\.openWindow) private var openWindow
     #endif
 
     var body: some View {
+        if store.automationDenied {
+            // Text shows as a greyed-out line in the menu.
+            Text("Cadence isn't allowed to control Spotify")
+            Button("Allow in System Settings…") {
+                SystemSettings.openAutomation()
+            }
+            Divider()
+        }
+
         Toggle("Show notch player", isOn: $settings.notchEnabled)
         Toggle("Lock screen player", isOn: $settings.lockScreenEnabled)
-        Toggle("Full-screen album art", isOn: $settings.fullScreenArtEnabled)
-            .disabled(!settings.lockScreenEnabled)
+            .disabled(!LockScreenController.isSupported)
+        if LockScreenController.isSupported {
+            Toggle("Full-screen album art", isOn: $settings.fullScreenArtEnabled)
+                .disabled(!settings.lockScreenEnabled)
+        } else {
+            Text("Lock screen player isn't available on this macOS")
+        }
 
         Divider()
 
         Toggle("Launch at login", isOn: $settings.launchAtLogin)
         if settings.launchAtLoginNeedsApproval {
             Button("Allow in Login Items…") {
-                SMAppService.openSystemSettingsLoginItems()
+                SystemSettings.openLoginItems()
             }
         }
+        Button("Settings…") {
+            // A menu-bar app isn't frontmost, so bring the window forward.
+            NSApplication.shared.activate()
+            openSettings()
+        }
+        .keyboardShortcut(",")
 
         #if DEBUG
         Divider()
