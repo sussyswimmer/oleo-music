@@ -1,16 +1,31 @@
 # Installing Cadence
 
-Cadence is a menu-bar app for your own Mac: Spotify's now playing beside the notch and on the lock screen. These steps build it from this repository and keep it running.
+Cadence is a menu-bar app for your own Mac: Spotify's now playing beside the notch and on the lock screen. You can download a ready-made copy, or build it from this repository with Xcode.
 
 ## Requirements
 
 - A Mac with macOS 26 or later (a notched MacBook for the notch player; other Macs get a pill at the top of the screen).
-- Xcode 26 or later.
+- Xcode 26 or later, only to build it yourself.
 - The Spotify desktop app.
 
 No Apple Developer account is needed: Cadence is signed to run locally.
 
 ## Install
+
+### Download a ready-made copy (no Xcode)
+
+GitHub builds Cadence on every change to the Mac app.
+
+1. On GitHub, open the repository's **Actions** tab, then **Mac build**, then the newest run with a green tick. You need to be signed in to GitHub; each download is kept for 90 days.
+2. Under **Artifacts** at the bottom, download **Cadence-macOS**.
+3. The download is a zip inside a zip. Double-click until you have **Cadence.app** (Safari may already have opened the outer one), then drag it into **Applications**.
+4. Open Cadence. Because it isn't notarized by Apple, macOS says it can't be opened: click **Done**. Then open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** next to "Cadence was blocked", and confirm with your password. You only do this once per download.
+
+   Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Cadence.app`, then open it normally.
+
+A music note appears in the menu bar; there's no Dock icon. Carry on with **First run** below.
+
+### Build it yourself
 
 From the repository folder, in Terminal:
 
@@ -38,12 +53,14 @@ Every setting applies immediately; nothing needs a relaunch.
 
 ## Updating
 
+Download the newest build again and replace the copy in Applications (quit Cadence first), or, if you build it yourself:
+
 ```sh
 git pull
 scripts/install.sh
 ```
 
-Each build is signed locally with its own signature, so macOS may treat the new copy as a new app:
+Each build, downloaded or your own, is signed locally with its own signature, so macOS may treat the new copy as a new app:
 
 - If Spotify control stops working, macOS will ask again the next time Cadence talks to Spotify; click Allow. If it doesn't ask, see "Re-allowing Spotify control" below.
 - If Cadence no longer starts at login, turn **Launch at login** off and on again in Settings.

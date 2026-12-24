@@ -34,7 +34,10 @@ done
     echo "::error::${line#*error: }"
 done
 
-# Swift Testing's closing line, e.g. "Test run with 21 tests in 2 suites passed after 0.1 seconds."
-{ grep -E 'Test run with [0-9]+ tests?' "$log" || true; } | tail -1 | while IFS= read -r line; do
-    echo "::notice::Test run${line#*Test run}"
-done
+# Test totals, from xcodebuild's one line per test case:
+# "Test case 'Suite/name()' passed on 'My Mac - Cadence (123)' (0.041 seconds)"
+passed=$(grep -c "^Test case '.*' passed on" "$log" || true)
+failed=$(grep -c "^Test case '.*' failed on" "$log" || true)
+if [ "$passed" -gt 0 ] || [ "$failed" -gt 0 ]; then
+    echo "::notice::Tests: $passed passed, $failed failed"
+fi
