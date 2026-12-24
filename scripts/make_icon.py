@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Draws Cadence's app icon and writes every macOS size into the asset catalog.
+
+Requires Pillow (pip install pillow). Run from anywhere:
+    python3 scripts/make_icon.py
+"""
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFilter
+
+ICONSET = Path(__file__).resolve().parent.parent / "Cadence/Assets.xcassets/AppIcon.appiconset"
+
+# Drawn at 4x and scaled down, so edges stay smooth.
+SCALE = 4
+CANVAS = 1024 * SCALE
+# Apple's macOS icon grid: an 824 pt body centered on a 1024 pt canvas.
+BODY = 824 * SCALE
+INSET = (CANVAS - BODY) // 2
+RADIUS = 185 * SCALE
+
+TOP_LEFT = (0x2B, 0x1B, 0x6B)
+BOTTOM_RIGHT = (0xFF, 0x5C, 0x8A)
+
+
+def gradient(size):
+    """A diagonal gradient from TOP_LEFT to BOTTOM_RIGHT."""
+    small = Image.new("RGB", (64, 64))
+    for y in range(64):
+        for x in range(64):
+            t = (x + y) / 126
+            small.putpixel((x, y), tuple(round(a + (b - a) * t) for a, b in zip(TOP_LEFT, BOTTOM_RIGHT)))
+    return small.resize((size, size), Image.Resampling.BICUBIC)
+
+
+def draw_icon():
+    icon = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    body_box = (INSET, INSET, INSET + BODY, INSET + BODY)
+
+    # Soft shadow under the body, inside the canvas margin.
+    shadow = Image.new("L", (CANVAS, CANVAS), 0)
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        (body_box[0], body_box[1] + 12 * SCALE, body_box[2], body_box[3] + 12 * SCALE), RADIUS, fill=90
+    )
+    shadow = shadow.filter(ImageFilter.GaussianBlur(18 * SCALE))
+    icon.paste((0, 0, 0, 255), (0, 0), shadow)
+
+    body_mask = Image.new("L", (CANVAS, CANVAS), 0)
+    ImageDraw.Draw(body_mask).rounded_rectangle(body_box, RADIUS, fill=255)
+    body = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    body.paste(gradient(BODY), (INSET, INSET))
+
+    draw = ImageDraw.Draw(body)
+    unit = BODY / 824
+
+    # The notch, hanging from the top edge, with an album-art chip inside it.
+    notch_w, notch_h = 360 * unit, 112 * unit
+    notch_left = INSET + (BODY - notch_w) / 2
+    draw.rounded_rectangle(
+        (notch_left, INSET - 60 * unit, notch_left + notch_w, INSET + notch_h), 48 * unit, fill=(8, 8, 12, 255)
+    )
+    chip = 64 * unit
+    chip_left = notch_left + 30 * unit
+    chip_top = INSET + (notch_h - chip) / 2
+    chip_fill = Image.new("RGBA", (round(chip), round(chip)))
+    chip_draw = ImageDraw.Draw(chip_fill)
+    for row in range(round(chip)):
+        t = row / chip
+        chip_draw.line([(0, row), (round(chip), row)], fill=(255, round(196 - 90 * t), round(64 + 40 * t), 255))
+    chip_mask = Image.new("L", chip_fill.size, 0)
+    ImageDraw.Draw(chip_mask).rounded_rectangle((0, 0, *chip_fill.size), 14 * unit, fill=255)
+    body.paste(chip_fill, (round(chip_left), round(chip_top)), chip_mask)
+
+    # Equalizer bars below the notch.
+    heights = [180, 300, 230, 340, 200]
+    bar_w, gap = 62 * unit, 34 * unit
+    total = len(heights) * bar_w + (len(heights) - 1) * gap
+    left = INSET + (BODY - total) / 2
+    baseline = INSET + 640 * unit
+    for i, h in enumerate(heights):
+        x = left + i * (bar_w + gap)
+        draw.rounded_rectangle((x, baseline - h * unit, x + bar_w, baseline), bar_w / 2, fill=(255, 255, 255, 240))
+
+    icon.paste(body, (0, 0), body_mask)
+    return icon.resize((1024, 1024), Image.Resampling.LANCZOS)
+
+
+def main():
+    master = draw_icon()
+    for points in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            pixels = points * scale
+            name = f"icon_{points}x{points}{'@2x' if scale == 2 else ''}.png"
+            master.resize((pixels, pixels), Image.Resampling.LANCZOS).save(ICONSET / name, optimize=True)
+            print("wrote", name)
+
+
+if __name__ == "__main__":
+    main()
