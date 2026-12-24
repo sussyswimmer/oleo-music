@@ -84,6 +84,8 @@ enum SpotifyScriptError: Error, Equatable {
 actor SpotifyService {
     static let bundleIdentifier = "com.spotify.client"
     static let pollInterval = Duration.seconds(5)
+    /// Spotify posts several notifications per change; one refresh once they settle is enough.
+    static let notificationSettleDelay = Duration.milliseconds(100)
 
     /// Whether Spotify is running, without sending it anything.
     static var isRunning: Bool {
@@ -101,6 +103,9 @@ actor SpotifyService {
     private var lastRefreshFailed = false
     private var automationDenied = false
     private var pollTask: Task<Void, Never>?
+    private var pendingNotificationRefresh: Task<Void, Never>?
+    /// While the screens sleep or another user's session is in front, nothing shows the result.
+    private var pollingSuspended = false
     private var diagnostics: (@Sendable (String) -> Void)?
 
     nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -143,8 +148,19 @@ actor SpotifyService {
         // between the "is running" check and the first Apple Event, AppleScript
         // would launch it again.
         if playerState == "Stopped" {
+            pendingNotificationRefresh?.cancel()
             await publish(.idle())
         } else {
+            scheduleNotificationRefresh()
+        }
+    }
+
+    /// Debounces bursts of notifications, such as skipping through tracks quickly.
+    private func scheduleNotificationRefresh() {
+        pendingNotificationRefresh?.cancel()
+        pendingNotificationRefresh = Task {
+            try? await Task.sleep(for: Self.notificationSettleDelay)
+            guard !Task.isCancelled else { return }
             await refresh()
         }
     }
@@ -158,8 +174,19 @@ actor SpotifyService {
     }
 
     func spotifyTerminated() async {
+        pendingNotificationRefresh?.cancel()
         compiledScripts.removeAll()
         await publish(.idle())
+    }
+
+    /// Stops the safety poll while nothing can show its result; refreshes once on resuming.
+    func setPollingSuspended(_ suspended: Bool) async {
+        guard suspended != pollingSuspended else { return }
+        pollingSuspended = suspended
+        updatePolling()
+        if !suspended {
+            await refresh()
+        }
     }
 
     // MARK: Controls
@@ -233,9 +260,9 @@ actor SpotifyService {
     }
 
     /// The safety poll catches anything the notifications missed. It runs only
-    /// while playing, or to retry after a failed refresh.
+    /// while playing, or to retry after a failed refresh, and not while suspended.
     private func updatePolling() {
-        guard lastState == .playing || lastRefreshFailed else {
+        guard !pollingSuspended, lastState == .playing || lastRefreshFailed else {
             pollTask?.cancel()
             pollTask = nil
             return
