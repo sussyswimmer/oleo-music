@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Draws Cadence's app icon and writes every macOS size into the asset catalog.
+"""Draws Cadence's app icon and writes every macOS size into the asset catalog,
+plus the Windows version's .ico.
 
 Requires Pillow (pip install pillow). Run from anywhere:
     python3 scripts/make_icon.py
@@ -8,7 +9,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
-ICONSET = Path(__file__).resolve().parent.parent / "Cadence/Assets.xcassets/AppIcon.appiconset"
+ROOT = Path(__file__).resolve().parent.parent
+ICONSET = ROOT / "Cadence/Assets.xcassets/AppIcon.appiconset"
+WINDOWS_ICON = ROOT / "windows/Cadence/Assets/Cadence.ico"
+WINDOWS_SIZES = [16, 20, 24, 32, 40, 48, 64, 256]
 
 # Drawn at 4x and scaled down, so edges stay smooth.
 SCALE = 4
@@ -92,6 +96,13 @@ def main():
             name = f"icon_{points}x{points}{'@2x' if scale == 2 else ''}.png"
             master.resize((pixels, pixels), Image.Resampling.LANCZOS).save(ICONSET / name, optimize=True)
             print("wrote", name)
+
+    # Windows icons fill their square, so drop the macOS margin around the body.
+    margin = (1024 - 824) // 2 - 8
+    windows = master.crop((margin, margin, 1024 - margin, 1024 - margin)).resize((256, 256), Image.Resampling.LANCZOS)
+    WINDOWS_ICON.parent.mkdir(parents=True, exist_ok=True)
+    windows.save(WINDOWS_ICON, format="ICO", sizes=[(size, size) for size in WINDOWS_SIZES])
+    print("wrote", WINDOWS_ICON.relative_to(ROOT))
 
 
 if __name__ == "__main__":

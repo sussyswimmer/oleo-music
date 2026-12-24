@@ -21,3 +21,10 @@ xcuserdata/
 # Python
 __pycache__/
 *.pyc
+
+# .NET (windows/)
+bin/
+obj/
+publish/
+*.user
+.vs/
