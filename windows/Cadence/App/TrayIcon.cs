@@ -9,6 +9,7 @@ public sealed record TrayActions(
     Action Next,
     Action Previous,
     Action ShowArt,
+    Action ShowSettings,
     Action ShowDetails,
     Action Quit);
 
@@ -60,6 +61,7 @@ public sealed class TrayIcon : IDisposable
             new Forms.ToolStripSeparator(),
             launchAtLoginItem,
             allowStartupItem,
+            new Forms.ToolStripMenuItem("Settings…", null, (_, _) => actions.ShowSettings()),
             new Forms.ToolStripSeparator(),
             troubleshooting,
             new Forms.ToolStripMenuItem("Quit Cadence", null, (_, _) => actions.Quit()),

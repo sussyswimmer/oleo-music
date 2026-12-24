@@ -18,6 +18,7 @@ public partial class App : Application
     private TrayIcon? tray;
     private DiagnosticsWindow? diagnostics;
     private FullScreenArtWindow? art;
+    private SettingsWindow? settingsWindow;
 
     public static string Version { get; } =
         typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
@@ -49,6 +50,7 @@ public partial class App : Application
             Next: () => _ = spotify.NextAsync(),
             Previous: () => _ = spotify.PreviousAsync(),
             ShowArt: ShowArt,
+            ShowSettings: ShowSettings,
             ShowDetails: ShowDiagnostics,
             Quit: Shutdown));
         fullScreenApps = new FullScreenAppWatcher();
@@ -77,6 +79,17 @@ public partial class App : Application
             art.WindowState = WindowState.Maximized;
         }
         art.Activate();
+    }
+
+    private void ShowSettings()
+    {
+        if (settingsWindow is null)
+        {
+            settingsWindow = new SettingsWindow(settings!, store!);
+            settingsWindow.Closed += (_, _) => settingsWindow = null;
+            settingsWindow.Show();
+        }
+        settingsWindow.Activate();
     }
 
     private void ShowDiagnostics()
