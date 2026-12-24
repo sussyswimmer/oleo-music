@@ -46,6 +46,7 @@ I only read the page text, not the visuals. Before polishing the UI, look at the
 - `ARCHITECTURE.md` — modules, data flow, window levels, key gotchas.
 - `RESEARCH.md` — feasibility findings, reference repos, licenses, risks.
 - `INSTALL.md` — build, install, update and uninstall Cadence on your Mac.
+- `windows/README.md` — the Windows version: player bar and full-screen album art for Spotify on Windows 10/11; download, install, test checklist.
 - `BRIEF-00` … `BRIEF-07` — one self-contained task brief per phase. Give Claude Code one at a time, in order.
 
 ## Build order

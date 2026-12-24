@@ -37,3 +37,13 @@ Cadence/
   FullScreenArt/  AmbientBackground, PaletteExtractor, BigClockView
   Shared/         Theme, Glass helpers, Formatting
 ```
+
+## Windows version (`windows/`)
+A separate C# / .NET 10 WPF tray app with the same design: player bar at the top centre (the notch's stand-in), full-screen album art, tray menu. No lock screen player (Windows doesn't allow it). See `windows/README.md`.
+- Spotify comes from Windows' media controls (`GlobalSystemMediaTransportControlsSessionManager`), Spotify's session only. Commands go only to an existing session, so Cadence never launches Spotify.
+- Never block the UI thread: media reads and commands run off it, serialized, and results reach `NowPlayingStore` through the Dispatcher.
+- Win32 P/Invoke lives only in `windows/Cadence/Shared/NativeMethods.cs`, documented APIs only.
+- No NuGet packages. Platform-independent logic goes in pure files that `windows/Cadence.Checks` links and checks; run it with `dotnet run --project windows/Cadence.Checks`. It works on Linux and macOS too.
+- Build with `dotnet build windows/Cadence/Cadence.csproj -c Release`, zero warnings (warnings are errors). CI builds and publishes `Cadence.exe` on `windows-latest`.
+- Same idle rule: event-driven, with timers only while something is visible, playing and the PC unlocked.
+- Commit message format: `windows-03: add the player bar`.
