@@ -3,8 +3,11 @@ using Cadence.Checks;
 PositionChecks.Run();
 PlaybackStateChecks.Run();
 FormattingChecks.Run();
+ClockPatternChecks.Run();
 SettingsChecks.Run();
 TopBarLayoutChecks.Run();
+PaletteChecks.Run();
+AmbientFieldChecks.Run();
 
 foreach (var failure in Check.Failures)
 {

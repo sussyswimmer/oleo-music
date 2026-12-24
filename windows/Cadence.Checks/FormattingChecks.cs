@@ -18,3 +18,17 @@ public static class FormattingChecks
         Check.That(Formatting.Truncate("much longer text", 10).Length == 10, "cut text fits the limit");
     }
 }
+
+public static class ClockPatternChecks
+{
+    public static void Run()
+    {
+        Check.That(Formatting.ClockPattern("h:mm tt") == "h:mm", "12-hour clock loses AM/PM");
+        Check.That(Formatting.ClockPattern("h:mm:ss tt") == "h:mm:ss", "with seconds too");
+        Check.That(Formatting.ClockPattern("tt h:mm") == "h:mm", "AM/PM first, as in Korean");
+        Check.That(Formatting.ClockPattern("HH:mm") == "HH:mm", "24-hour unchanged");
+        Check.That(Formatting.ClockPattern("H.mm") == "H.mm", "other separators unchanged");
+        Check.That(Formatting.ClockPattern("HH 'at' mm") == "HH 'at' mm", "quoted text keeps its t");
+        Check.That(Formatting.ClockPattern("h:mm t") == "h:mm", "one-letter AM/PM marker too");
+    }
+}

@@ -17,6 +17,7 @@ public partial class App : Application
     private TopBarWindow? topBar;
     private TrayIcon? tray;
     private DiagnosticsWindow? diagnostics;
+    private FullScreenArtWindow? art;
 
     public static string Version { get; } =
         typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
@@ -47,12 +48,35 @@ public partial class App : Application
             PlayPause: () => _ = spotify.PlayPauseAsync(),
             Next: () => _ = spotify.NextAsync(),
             Previous: () => _ = spotify.PreviousAsync(),
+            ShowArt: ShowArt,
             ShowDetails: ShowDiagnostics,
             Quit: Shutdown));
         fullScreenApps = new FullScreenAppWatcher();
         session = new SessionState();
-        topBar = new TopBarWindow(store, settings, media, fullScreenApps, session, openArt: null);
+        topBar = new TopBarWindow(store, settings, media, fullScreenApps, session, openArt: ShowArt);
         _ = media.StartAsync();
+    }
+
+    private void ShowArt()
+    {
+        if (art is null)
+        {
+            art = new FullScreenArtWindow(store!, settings!, media!, session!);
+            // The bar would sit on top of the art; hide it while the art is in front.
+            art.Activated += (_, _) => topBar?.SetSuppressed(true);
+            art.Deactivated += (_, _) => topBar?.SetSuppressed(false);
+            art.Closed += (_, _) =>
+            {
+                topBar?.SetSuppressed(false);
+                art = null;
+            };
+            art.Show();
+        }
+        if (art.WindowState == WindowState.Minimized)
+        {
+            art.WindowState = WindowState.Maximized;
+        }
+        art.Activate();
     }
 
     private void ShowDiagnostics()
@@ -69,6 +93,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         tray?.Dispose();
+        art?.Close();
         topBar?.Close();
         fullScreenApps?.Dispose();
         session?.Dispose();

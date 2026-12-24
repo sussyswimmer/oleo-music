@@ -8,6 +8,7 @@ public sealed record TrayActions(
     Action PlayPause,
     Action Next,
     Action Previous,
+    Action ShowArt,
     Action ShowDetails,
     Action Quit);
 
@@ -55,6 +56,7 @@ public sealed class TrayIcon : IDisposable
             previousItem,
             new Forms.ToolStripSeparator(),
             playerBarItem,
+            new Forms.ToolStripMenuItem("Full-screen album art", null, (_, _) => actions.ShowArt()),
             new Forms.ToolStripSeparator(),
             launchAtLoginItem,
             allowStartupItem,
