@@ -45,6 +45,7 @@ I only read the page text, not the visuals. Before polishing the UI, look at the
 - `CLAUDE.md` — standing instructions for Claude Code. Copy into the repo root.
 - `ARCHITECTURE.md` — modules, data flow, window levels, key gotchas.
 - `RESEARCH.md` — feasibility findings, reference repos, licenses, risks.
+- `INSTALL.md` — build, install, update and uninstall Cadence on your Mac.
 - `BRIEF-00` … `BRIEF-07` — one self-contained task brief per phase. Give Claude Code one at a time, in order.
 
 ## Build order
