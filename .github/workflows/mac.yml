@@ -60,13 +60,14 @@ jobs:
         if: always()
         run: scripts/ci_annotate.sh test.log
 
+      # The app is uploaded even when only the tests failed, so it can still be tried.
       # Zipped with ditto so the app's symlinks, permissions and signature survive.
       - name: Package Cadence.app
-        if: steps.build.outcome == 'success'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ditto -c -k --sequesterRsrc --keepParent build/Build/Products/Release/Cadence.app Cadence-macOS.zip
 
       - uses: actions/upload-artifact@v4
-        if: steps.build.outcome == 'success'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with:
           name: Cadence-macOS
           path: Cadence-macOS.zip

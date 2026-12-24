@@ -1,5 +1,8 @@
 import Foundation
 import Testing
+#if canImport(AppKit)
+import AppKit
+#endif
 @testable import Cadence
 
 /// A 32 × 32 RGBA image filled by `color(x, y)`, which returns (r, g, b, a).
