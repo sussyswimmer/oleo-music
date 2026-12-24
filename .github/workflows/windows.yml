@@ -1,0 +1,43 @@
+# Builds the Windows version on a real Windows machine and attaches Cadence.exe
+# to the run (Actions tab → the run → Artifacts → Cadence-Windows-x64).
+name: Windows build
+
+on:
+  push:
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Run checks
+        run: dotnet run --project windows/Cadence.Checks -c Release
+
+      # One self-contained file: nothing else to install on the PC.
+      - name: Build Cadence.exe
+        run: >
+          dotnet publish windows/Cadence/Cadence.csproj -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cadence-Windows-x64
+          path: publish/Cadence.exe
+          if-no-files-found: error
